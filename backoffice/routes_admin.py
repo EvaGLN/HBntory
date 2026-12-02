@@ -29,7 +29,7 @@ def fail(exc):
 @bp.get("/users")
 @admin_required
 def users_list():
-    """Return all active user accounts as a JSON list."""
+    """Return all user accounts as a JSON list."""
     return jsonify([public(u) for u in list_users(get_database())])
 
 
