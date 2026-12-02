@@ -3,3 +3,5 @@ logs/
 hbntory.db
 pycache/
 .pytest_cache
+__pycache__/
+*.pyc

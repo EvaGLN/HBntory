@@ -83,6 +83,8 @@ def test_soft_delete(login_as, app):
     alice.post("/branches/1/stock/add", json={"product_id": "HB-LAP-1001", "quantity": 1})
     uid = [u["id"] for u in admin.get("/admin/users").get_json() if u["username"] == "alice"][0]
     assert admin.delete(f"/admin/users/{uid}").status_code == 200
+    listed = {u["username"]: u["active"] for u in admin.get("/admin/users").get_json()}
+    assert listed["alice"] is False and listed["admin"] is True
     assert alice.get("/branches/1/stock").status_code == 401
     assert app.test_client().post("/login", json={"username": "alice", "password": "password1"}).status_code == 401
     db = app.extensions["session_factory"]()

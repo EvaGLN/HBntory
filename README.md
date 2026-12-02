@@ -313,9 +313,16 @@ from scratch, stop the services, delete `hbntory.db` and run the seed again.
 Open **http://localhost:5000/**.
 
 1. **Admin.** Log in with `admin` and the value of `ADMIN_PASSWORD`. The page
-   shows an admin panel: a form to create a user (username, password of 8
-   characters minimum, branch id: `1` = Toulouse, `2` = Lyon) and the list of
-   existing users.
+   shows an admin panel:
+   - a form to create a user (username, password of 8 characters minimum,
+     branch id: `1` = Toulouse, `2` = Lyon);
+   - the list of **all** users with their status, **active** or **inactive**
+     (greyed out). Active means "not deleted": it does not mean "logged in
+     right now";
+   - a **Delete** button on each active common user. It asks for confirmation,
+     then deactivates the account (soft delete): the user can no longer log in
+     and shows as inactive, but the row stays in the database. The admin
+     account has no Delete button.
 2. **Common user (branch staff).** Log in with the account you created, for
    example `alice` with branch `1`. The page shows the products of the API in a
    list, a quantity field, **Add** and **Remove** buttons and the stock of the
@@ -323,8 +330,16 @@ Open **http://localhost:5000/**.
    must be a whole number of 1 or more: the server refuses 0 and negative
    values and the page displays the error.
 
-You can log in again with another account without reloading the page: the
-panels, product list and stock list are reset at each login.
+A **Logout** button appears next to **Login** once someone is logged in. It
+ends the session on the server and resets the page (panels, lists and login
+fields). You can also log in again with another account without reloading the
+page: everything is reset at each login.
+
+**Session duration.** The code sets no expiry: the session is a browser-session
+cookie, so it lasts **until the browser is closed**, and in any case no longer
+than **31 days** (Flask default). There is no automatic logout after
+inactivity. A deleted user loses access immediately, because the account is
+checked at every request.
 
 If you see `invalid credentials`, check the username and password. The
 message disappears after a successful login.
@@ -335,11 +350,11 @@ tests). The admin session is a cookie, so with `curl` use `-c` and `-b`:
 | Method and route | Who | Purpose |
 |---|---|---|
 | `POST /login`, `POST /logout` | everyone | Start / end the session |
-| `GET /admin/users` | admin | List active users |
+| `GET /admin/users` | admin | List all users, with an `active` flag |
 | `POST /admin/users` | admin | Create a common user |
 | `PATCH /admin/users/<id>/password` | admin | Change a password |
 | `PATCH /admin/users/<id>/branch` | admin | Move a user to another branch |
-| `DELETE /admin/users/<id>` | admin | Soft delete (login blocked, history kept) |
+| `DELETE /admin/users/<id>` | admin | Soft delete: the user becomes inactive (login blocked, history kept) |
 | `GET /branches/<id>/stock` | common (own branch) | Stock of the branch |
 | `GET /branches/<id>/stock/<sku>` | common (own branch) | Quantity of one product |
 | `POST /branches/<id>/stock/add` and `/remove` | common (own branch) | Change a quantity |
@@ -462,14 +477,16 @@ answers** it prints, especially for the reasoning leak above.
 - **Passwords:** PBKDF2-HMAC-SHA256 (600 000 iterations, random 16-byte salt),
   compared with `hmac.compare_digest`. A dummy hash is checked for unknown
   users so a failed login always takes the same time.
-- **Sessions and roles:** signed Flask cookie, `session.clear()` at login,
-  `401` (not logged in) versus `403` (not allowed), one decorator factory
-  `role_required(role)` for `admin` and `common`.
+- **Sessions and roles:** signed Flask cookie, `session.clear()` at login and
+  at logout, `401` (not logged in) versus `403` (not allowed), one decorator
+  factory `role_required(role)` for `admin` and `common`. The session ends
+  when the browser closes (31 days at most).
 - **Own-branch rule:** a common user can read and change only the branch stored
   in their account, whatever id is in the URL.
 - **Database rules in SQL:** `quantity >= 0`, an admin has no branch and a
   common user has one, composite key `(branch_id, product_id)`.
-- **Soft delete:** a deleted user cannot log in, but their rows stay.
+- **Soft delete:** a deleted user cannot log in and shows as *inactive* in
+  the admin list, but their rows stay.
 - **App factory with dependency injection:** `create_app(database_url,
   product_client, secret_key)`. Tests give a fake Products API and a temporary
   database.
@@ -494,9 +511,17 @@ answers** it prints, especially for the reasoning leak above.
   other origins.
 - **SQLite:** one file, one writer at a time; relative `DATABASE_URL` values
   depend on the starting folder.
-- **Admin page:** it creates and lists users only. Changing a password or
-  branch and deleting a user exist in the API, not in the page. Branch ids
-  have to be known (`1` Toulouse, `2` Lyon): there is no branch list route.
+- **Admin page:** it creates, lists and deletes users. Changing a password or
+  a branch exists in the API, not in the page. Branch ids have to be known
+  (`1` Toulouse, `2` Lyon): there is no branch list route.
+- **No reactivation of a deleted user.** A deleted user's username stays
+  reserved: it cannot be used again for a new account.
+- **No automatic logout after inactivity:** a session lasts until the browser
+  is closed (31 days at most). Setting `session.permanent = True` and
+  `PERMANENT_SESSION_LIFETIME` would add a limit.
+- **Status means "not deleted".** The page cannot tell who is logged in at a
+  given moment, because sessions are signed cookies and are not tracked on the
+  server.
 - **Stock list shows SKUs only,** not product names.
 - **Dependency on the Products API:** if it is down, adding stock and listing
   products fail with `502`, and the AI cannot give product details.
@@ -519,7 +544,8 @@ Beyond the minimum, the project contains:
   `tests/smoke_questions.py` and `product_mcp_server/manual_test_mcp.py`.
 - Automated tests with a fake Products API (`tests/conftest.py`), runnable
   without Docker or Ollama.
-- A user-management panel for the admin in the Backoffice page.
+- A user-management panel for the admin in the Backoffice page (create,
+  list with active / inactive status, delete) and a Logout button.
 - `start.sh`: one command that starts the Products API, the Backoffice, Ollama
   and the AI Query Service, waits for each one, and stops them all on Ctrl+C.
 - A dark CSS theme for the Backoffice (`backoffice/static/backoffice.css`) and

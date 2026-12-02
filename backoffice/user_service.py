@@ -22,10 +22,9 @@ def require_branch(session, branch_id):
 
 
 def list_users(session):
-    """Return all active users sorted by their ID."""
+    """Return all users sorted by their ID."""
     # scalars() (plural) extracts multiple objects directly from the query results
-    return list(session.scalars(select(User).where(
-        User.is_deleted.is_(False)).order_by(User.id)))
+    return list(session.scalars(select(User).order_by(User.id)))
 
 
 def create_user(session, username, password, branch_id):

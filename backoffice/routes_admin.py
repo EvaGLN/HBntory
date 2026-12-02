@@ -17,7 +17,8 @@ STATUS = {"invalid_input": 400, "branch_not_found": 404,
 def public(user):
     """Format a user object into a safe dictionary without the password."""
     return {"id": user.id, "username": user.username,
-            "role": user.role, "branch_id": user.branch_id}
+            "role": user.role, "branch_id": user.branch_id,
+            "active": not user.is_deleted}
 
 
 def fail(exc):
